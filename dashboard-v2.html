@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UAMS Analytics &amp; Student Insights Dashboard (104 Students)</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root {
+    --primary: #1e3a8a;
+    --accent: #2563eb;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --danger: #dc2626;
+    --warning: #d97706;
+    --success: #16a34a;
+  }
+  * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+  header {
+    background: var(--primary); color: #fff; padding: 1rem 1.5rem;
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem;
+  }
+  header h1 { margin: 0; font-size: 1.25rem; }
+  header span { font-size: 0.85rem; opacity: 0.9; }
+  .container { max-width: 1160px; margin: 1.25rem auto; padding: 0 1rem; }
+
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem; margin-bottom: 1.5rem;
+  }
+  .card {
+    background: var(--card); border-radius: 10px; padding: 1.2rem;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+  }
+  .kpi-title { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; font-weight: 600; }
+  .kpi-val { font-size: 1.8rem; font-weight: 700; margin-top: 0.3rem; color: var(--primary); }
+
+  .chart-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 1rem; margin-bottom: 1.5rem;
+  }
+  h2 { font-size: 1.05rem; margin-top: 0; color: var(--primary); }
+
+  .controls-row {
+    display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center;
+    background: #f8fafc; padding: 0.85rem 1rem; border-radius: 8px; margin-bottom: 1rem;
+    border: 1px solid #e2e8f0;
+  }
+  .sim-bar {
+    display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center;
+    background: #eff6ff; padding: 1rem; border-radius: 8px; margin-bottom: 1rem;
+  }
+  input, select, button {
+    padding: 0.5rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.9rem;
+  }
+  input[type="text"] { min-width: 220px; }
+  button {
+    background: var(--accent); color: #fff; border: none; cursor: pointer; font-weight: 600;
+  }
+  button:hover { background: var(--primary); }
+  button.secondary {
+    background: #e2e8f0; color: var(--text);
+  }
+  button.secondary:hover { background: #cbd5e1; }
+
+  .table-wrap { overflow-x: auto; max-height: 460px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  th, td { padding: 0.65rem 0.75rem; text-align: left; border-bottom: 1px solid #e2e8f0; }
+  th { background: #f8fafc; color: var(--muted); font-weight: 600; position: sticky; top: 0; z-index: 1; }
+  .badge {
+    padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; white-space: nowrap;
+  }
+  .risk-high { background: #fee2e2; color: var(--danger); }
+  .risk-mod  { background: #fef3c7; color: var(--warning); }
+  .risk-low  { background: #dcfce7; color: var(--success); }
+  .meta-bar {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+    font-size: 0.82rem; color: var(--muted); margin-top: 0.6rem;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>UAMS — Academic &amp; Student Insights</h1>
+    <span>Bahria University Islamabad • Fall 2026 DBMS Prototype (104 Students Dataset)</span>
+  </div>
+  <span>Prepared by: Muhammad Saad Nawaz &amp; Mahnoor Khalid</span>
+</header>
+
+<div class="container">
+  <div class="kpi-grid">
+    <div class="card">
+      <div class="kpi-title">Active Students</div>
+      <div class="kpi-val" id="kpi-students">104</div>
+    </div>
+    <div class="card">
+      <div class="kpi-title">Average Class GPA</div>
+      <div class="kpi-val" id="kpi-gpa">0.00</div>
+    </div>
+    <div class="card">
+      <div class="kpi-title">Course Pass Rate</div>
+      <div class="kpi-val" id="kpi-pass">0%</div>
+    </div>
+    <div class="card">
+      <div class="kpi-title">Students At Risk</div>
+      <div class="kpi-val" style="color: var(--danger);" id="kpi-risk">0</div>
+    </div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="card">
+      <h2>Grade Distribution (CSC220 - DBMS • 104 Students)</h2>
+      <canvas id="gradeChart" height="210"></canvas>
+    </div>
+    <div class="card">
+      <h2>Score Band Breakdown (Out of 100)</h2>
+      <canvas id="scoreChart" height="210"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Predictive Student Risk &amp; Grade Simulator</h2>
+    <p style="font-size: 0.85rem; color: var(--muted); margin-top: 0;">
+      Loaded with all 104 students from <code>UAMS_DB</code> (4 initial + 100 generated records). Search, filter by risk, or simulate live mark updates.
+    </p>
+
+    <div class="sim-bar">
+      <select id="studentSelect"></select>
+      <input type="number" id="newScore" min="0" max="100" step="0.5" placeholder="Enter Total Marks (0-100)">
+      <button onclick="updateScore()">Update Marks &amp; Recalculate</button>
+    </div>
+
+    <div class="controls-row">
+      <input type="text" id="searchInput" oninput="renderTable()" placeholder="Search by Roll No or Student Name...">
+      <select id="riskFilter" onchange="renderTable()">
+        <option value="ALL">All Risk Levels</option>
+        <option value="LOW">Low Risk (On Track / Dean's List)</option>
+        <option value="MOD">Moderate Risk (Needs Advising)</option>
+        <option value="HIGH">High / Critical Risk (GPA &le; 1.0)</option>
+      </select>
+      <select id="programFilter" onchange="renderTable()">
+        <option value="ALL">All Programs</option>
+        <option value="BSCS">BSCS</option>
+        <option value="BSEE">BSEE</option>
+      </select>
+      <button class="secondary" onclick="resetFilters()">Reset Filters</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Roll No</th>
+            <th>Student Name</th>
+            <th>Program</th>
+            <th>Batch</th>
+            <th>Total (%)</th>
+            <th>Grade</th>
+            <th>GPA</th>
+            <th>Predictive Insight</th>
+          </tr>
+        </thead>
+        <tbody id="studentTable"></tbody>
+      </table>
+    </div>
+    <div class="meta-bar">
+      <span id="rowCountLabel">Showing 104 of 104 students</span>
+      <span>Matches SQL GradeScale &amp; vw_StudentsAtRisk thresholds</span>
+    </div>
+  </div>
+</div>
+
+<script>
+  let students = [
+  {
+    "roll": "01-134251-064",
+    "name": "Muhammad Saad Nawaz",
+    "score": 90.5,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-098",
+    "name": "Mahnoor Khalid",
+    "score": 83.5,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-012",
+    "name": "Ali Raza",
+    "score": 38.5,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-045",
+    "name": "Zainab Fatima",
+    "score": 62.5,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-101",
+    "name": "Ahmed Khan 1",
+    "score": 55.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-102",
+    "name": "Fatima Ahmed 2",
+    "score": 72.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-103",
+    "name": "Usman Malik 3",
+    "score": 89.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-104",
+    "name": "Sana Raza 4",
+    "score": 48.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-105",
+    "name": "Hassan Siddiqui 5",
+    "score": 65.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-106",
+    "name": "Zoya Javed 6",
+    "score": 82.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-107",
+    "name": "Taha Tariq 7",
+    "score": 41.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-108",
+    "name": "Amina Iqbal 8",
+    "score": 58.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-109",
+    "name": "Subhan Butt 9",
+    "score": 75.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-110",
+    "name": "Laiba Sheikh 10",
+    "score": 92.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-111",
+    "name": "Ahmed Khan 11",
+    "score": 51.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-112",
+    "name": "Fatima Ahmed 12",
+    "score": 68.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-113",
+    "name": "Usman Malik 13",
+    "score": 85.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-114",
+    "name": "Sana Raza 14",
+    "score": 44.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-115",
+    "name": "Hassan Siddiqui 15",
+    "score": 61.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-116",
+    "name": "Zoya Javed 16",
+    "score": 78.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-117",
+    "name": "Taha Tariq 17",
+    "score": 95.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-118",
+    "name": "Amina Iqbal 18",
+    "score": 54.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-119",
+    "name": "Subhan Butt 19",
+    "score": 71.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-120",
+    "name": "Laiba Sheikh 20",
+    "score": 88.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-121",
+    "name": "Ahmed Khan 21",
+    "score": 47.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-122",
+    "name": "Fatima Ahmed 22",
+    "score": 64.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-123",
+    "name": "Usman Malik 23",
+    "score": 81.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-124",
+    "name": "Sana Raza 24",
+    "score": 40.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-125",
+    "name": "Hassan Siddiqui 25",
+    "score": 57.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-126",
+    "name": "Zoya Javed 26",
+    "score": 74.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-127",
+    "name": "Taha Tariq 27",
+    "score": 91.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-128",
+    "name": "Amina Iqbal 28",
+    "score": 50.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-129",
+    "name": "Subhan Butt 29",
+    "score": 67.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-130",
+    "name": "Laiba Sheikh 30",
+    "score": 84.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-131",
+    "name": "Ahmed Khan 31",
+    "score": 43.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-132",
+    "name": "Fatima Ahmed 32",
+    "score": 60.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-133",
+    "name": "Usman Malik 33",
+    "score": 77.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-134",
+    "name": "Sana Raza 34",
+    "score": 94.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-135",
+    "name": "Hassan Siddiqui 35",
+    "score": 53.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-136",
+    "name": "Zoya Javed 36",
+    "score": 70.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-137",
+    "name": "Taha Tariq 37",
+    "score": 87.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-138",
+    "name": "Amina Iqbal 38",
+    "score": 46.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-139",
+    "name": "Subhan Butt 39",
+    "score": 63.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-140",
+    "name": "Laiba Sheikh 40",
+    "score": 80.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-141",
+    "name": "Ahmed Khan 41",
+    "score": 39.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-142",
+    "name": "Fatima Ahmed 42",
+    "score": 56.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-143",
+    "name": "Usman Malik 43",
+    "score": 73.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-144",
+    "name": "Sana Raza 44",
+    "score": 90.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-145",
+    "name": "Hassan Siddiqui 45",
+    "score": 49.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-146",
+    "name": "Zoya Javed 46",
+    "score": 66.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-147",
+    "name": "Taha Tariq 47",
+    "score": 83.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-148",
+    "name": "Amina Iqbal 48",
+    "score": 42.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-149",
+    "name": "Subhan Butt 49",
+    "score": 59.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-150",
+    "name": "Laiba Sheikh 50",
+    "score": 76.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-151",
+    "name": "Ahmed Khan 51",
+    "score": 93.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-152",
+    "name": "Fatima Ahmed 52",
+    "score": 52.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-153",
+    "name": "Usman Malik 53",
+    "score": 69.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-154",
+    "name": "Sana Raza 54",
+    "score": 86.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-155",
+    "name": "Hassan Siddiqui 55",
+    "score": 45.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-156",
+    "name": "Zoya Javed 56",
+    "score": 62.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-157",
+    "name": "Taha Tariq 57",
+    "score": 79.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-158",
+    "name": "Amina Iqbal 58",
+    "score": 38.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-159",
+    "name": "Subhan Butt 59",
+    "score": 55.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-160",
+    "name": "Laiba Sheikh 60",
+    "score": 72.0,
+    "batch": "2025",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-161",
+    "name": "Ahmed Khan 61",
+    "score": 89.0,
+    "batch": "2024",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-162",
+    "name": "Fatima Ahmed 62",
+    "score": 48.0,
+    "batch": "2024",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-163",
+    "name": "Usman Malik 63",
+    "score": 65.0,
+    "batch": "2024",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-164",
+    "name": "Sana Raza 64",
+    "score": 82.0,
+    "batch": "2024",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-165",
+    "name": "Hassan Siddiqui 65",
+    "score": 41.0,
+    "batch": "2024",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-166",
+    "name": "Zoya Javed 66",
+    "score": 58.0,
+    "batch": "2024",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-167",
+    "name": "Taha Tariq 67",
+    "score": 75.0,
+    "batch": "2024",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-168",
+    "name": "Amina Iqbal 68",
+    "score": 92.0,
+    "batch": "2024",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-169",
+    "name": "Subhan Butt 69",
+    "score": 51.0,
+    "batch": "2024",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-170",
+    "name": "Laiba Sheikh 70",
+    "score": 68.0,
+    "batch": "2024",
+    "program": "BSCS"
+  },
+  {
+    "roll": "01-134251-171",
+    "name": "Ahmed Khan 71",
+    "score": 85.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-172",
+    "name": "Fatima Ahmed 72",
+    "score": 44.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-173",
+    "name": "Usman Malik 73",
+    "score": 61.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-174",
+    "name": "Sana Raza 74",
+    "score": 78.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-175",
+    "name": "Hassan Siddiqui 75",
+    "score": 95.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-176",
+    "name": "Zoya Javed 76",
+    "score": 54.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-177",
+    "name": "Taha Tariq 77",
+    "score": 71.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-178",
+    "name": "Amina Iqbal 78",
+    "score": 88.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-179",
+    "name": "Subhan Butt 79",
+    "score": 47.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-180",
+    "name": "Laiba Sheikh 80",
+    "score": 64.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-181",
+    "name": "Ahmed Khan 81",
+    "score": 81.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-182",
+    "name": "Fatima Ahmed 82",
+    "score": 40.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-183",
+    "name": "Usman Malik 83",
+    "score": 57.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-184",
+    "name": "Sana Raza 84",
+    "score": 74.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-185",
+    "name": "Hassan Siddiqui 85",
+    "score": 91.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-186",
+    "name": "Zoya Javed 86",
+    "score": 50.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-187",
+    "name": "Taha Tariq 87",
+    "score": 67.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-188",
+    "name": "Amina Iqbal 88",
+    "score": 84.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-189",
+    "name": "Subhan Butt 89",
+    "score": 43.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-190",
+    "name": "Laiba Sheikh 90",
+    "score": 60.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-191",
+    "name": "Ahmed Khan 91",
+    "score": 77.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-192",
+    "name": "Fatima Ahmed 92",
+    "score": 94.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-193",
+    "name": "Usman Malik 93",
+    "score": 53.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-194",
+    "name": "Sana Raza 94",
+    "score": 70.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-195",
+    "name": "Hassan Siddiqui 95",
+    "score": 87.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-196",
+    "name": "Zoya Javed 96",
+    "score": 46.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-197",
+    "name": "Taha Tariq 97",
+    "score": 63.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-198",
+    "name": "Amina Iqbal 98",
+    "score": 80.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-199",
+    "name": "Subhan Butt 99",
+    "score": 39.0,
+    "batch": "2024",
+    "program": "BSEE"
+  },
+  {
+    "roll": "01-134251-200",
+    "name": "Laiba Sheikh 100",
+    "score": 56.0,
+    "batch": "2024",
+    "program": "BSEE"
+  }
+];
+
+  function getGradeInfo(score) {
+    if (score >= 85) return { letter: 'A',  gpa: 4.0, risk: 'Low Risk (Dean’s List Track)', cls: 'risk-low', tier: 'LOW' };
+    if (score >= 80) return { letter: 'B+', gpa: 3.5, risk: 'Low Risk (Strong Standing)',   cls: 'risk-low', tier: 'LOW' };
+    if (score >= 75) return { letter: 'B',  gpa: 3.0, risk: 'Low Risk (On Track)',          cls: 'risk-low', tier: 'LOW' };
+    if (score >= 70) return { letter: 'C+', gpa: 2.5, risk: 'Low Risk (Satisfactory)',      cls: 'risk-low', tier: 'LOW' };
+    if (score >= 60) return { letter: 'C',  gpa: 2.0, risk: 'Moderate Risk (Needs Advising)', cls: 'risk-mod', tier: 'MOD' };
+    if (score >= 50) return { letter: 'D',  gpa: 1.0, risk: 'High Risk (Probation Alert)',  cls: 'risk-high', tier: 'HIGH' };
+    return                  { letter: 'F',  gpa: 0.0, risk: 'Critical Risk (Prereq Block)', cls: 'risk-high', tier: 'HIGH' };
+  }
+
+  function populateStudentDropdown() {
+    const sel = document.getElementById('studentSelect');
+    const prevVal = sel.value;
+    sel.innerHTML = '';
+    students.forEach((s, idx) => {
+      const opt = document.createElement('option');
+      opt.value = idx;
+      opt.textContent = `${s.roll} — ${s.name} (${s.score.toFixed(1)}%)`;
+      sel.appendChild(opt);
+    });
+    if (prevVal !== '' && students[prevVal]) {
+      sel.value = prevVal;
+    }
+  }
+
+  let gradeChart, scoreChart;
+
+  function renderKPIsAndCharts() {
+    let totalGpa = 0, passed = 0, atRisk = 0;
+    let gradeCounts = { 'A': 0, 'B+': 0, 'B': 0, 'C+': 0, 'C': 0, 'D': 0, 'F': 0 };
+    let scoreBands = { '0–49 (F)': 0, '50–59 (D)': 0, '60–69 (C)': 0, '70–79 (C+/B)': 0, '80–84 (B+)': 0, '85–100 (A)': 0 };
+
+    students.forEach(s => {
+      const info = getGradeInfo(s.score);
+      totalGpa += info.gpa;
+      if (info.gpa > 0) passed++;
+      if (info.gpa <= 2.0) atRisk++;
+      gradeCounts[info.letter]++;
+
+      if (s.score < 50) scoreBands['0–49 (F)']++;
+      else if (s.score < 60) scoreBands['50–59 (D)']++;
+      else if (s.score < 70) scoreBands['60–69 (C)']++;
+      else if (s.score < 80) scoreBands['70–79 (C+/B)']++;
+      else if (s.score < 85) scoreBands['80–84 (B+)']++;
+      else scoreBands['85–100 (A)']++;
+    });
+
+    document.getElementById('kpi-students').innerText = students.length;
+    document.getElementById('kpi-gpa').innerText = (totalGpa / students.length).toFixed(2);
+    document.getElementById('kpi-pass').innerText = Math.round((passed / students.length) * 100) + '%';
+    document.getElementById('kpi-risk').innerText = atRisk;
+
+    if (gradeChart) gradeChart.destroy();
+    gradeChart = new Chart(document.getElementById('gradeChart'), {
+      type: 'doughnut',
+      data: {
+        labels: Object.keys(gradeCounts),
+        datasets: [{
+          data: Object.values(gradeCounts),
+          backgroundColor: ['#16a34a','#22c55e','#3b82f6','#60a5fa','#f59e0b','#f97316','#dc2626']
+        }]
+      }
+    });
+
+    if (scoreChart) scoreChart.destroy();
+    scoreChart = new Chart(document.getElementById('scoreChart'), {
+      type: 'bar',
+      data: {
+        labels: Object.keys(scoreBands),
+        datasets: [{
+          label: 'Number of Students',
+          data: Object.values(scoreBands),
+          backgroundColor: '#2563eb'
+        }]
+      },
+      options: {
+        scales: {
+          y: { beginAtZero: true, ticks: { precision: 0 } }
+        }
+      }
+    });
+  }
+
+  function renderTable() {
+    const q = document.getElementById('searchInput').value.trim().toLowerCase();
+    const riskTier = document.getElementById('riskFilter').value;
+    const prog = document.getElementById('programFilter').value;
+    const tbody = document.getElementById('studentTable');
+    tbody.innerHTML = '';
+
+    let shown = 0;
+    students.forEach(s => {
+      const info = getGradeInfo(s.score);
+      const matchesQuery = !q || s.roll.toLowerCase().includes(q) || s.name.toLowerCase().includes(q);
+      const matchesRisk = riskTier === 'ALL' || info.tier === riskTier;
+      const matchesProg = prog === 'ALL' || s.program === prog;
+
+      if (matchesQuery && matchesRisk && matchesProg) {
+        shown++;
+        tbody.innerHTML += `
+          <tr>
+            <td><strong>${s.roll}</strong></td>
+            <td>${s.name}</td>
+            <td>${s.program}</td>
+            <td>${s.batch}</td>
+            <td>${s.score.toFixed(1)}%</td>
+            <td><strong>${info.letter}</strong></td>
+            <td>${info.gpa.toFixed(2)}</td>
+            <td><span class="badge ${info.cls}">${info.risk}</span></td>
+          </tr>
+        `;
+      }
+    });
+
+    document.getElementById('rowCountLabel').innerText = `Showing ${shown} of ${students.length} students`;
+  }
+
+  function updateScore() {
+    const idx = parseInt(document.getElementById('studentSelect').value, 10);
+    const val = parseFloat(document.getElementById('newScore').value);
+    if (isNaN(idx) || isNaN(val) || val < 0 || val > 100) {
+      alert('Please enter a valid mark between 0 and 100.');
+      return;
+    }
+    students[idx].score = val;
+    populateStudentDropdown();
+    document.getElementById('studentSelect').value = idx;
+    renderKPIsAndCharts();
+    renderTable();
+  }
+
+  function resetFilters() {
+    document.getElementById('searchInput').value = '';
+    document.getElementById('riskFilter').value = 'ALL';
+    document.getElementById('programFilter').value = 'ALL';
+    renderTable();
+  }
+
+  populateStudentDropdown();
+  renderKPIsAndCharts();
+  renderTable();
+</script>
+</body>
+</html>
